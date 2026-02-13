@@ -1,0 +1,137 @@
+@import "tailwindcss";
+
+@theme {
+    /* ── Backgrounds ── */
+    --color-background: #0B0C0E;
+    --color-surface: #14181D;
+    --color-surfaceElevated: #1A1F25;
+    --color-border: #232A31;
+
+    /* ── Text ── */
+    --color-text-primary: #F2F4F7;
+    --color-text-secondary: #C5CBD3;
+    --color-text-muted: #7A8494;
+
+    /* ── Accent (single warm orange) ── */
+    --color-accent: #F28B1A;
+    --color-accent-hover: #E07A10;
+    --color-accent-soft: rgba(242, 139, 26, 0.10);
+    --color-accent-glow: rgba(242, 139, 26, 0.35);
+
+    /* keep primary alias for Tailwind */
+    --color-primary-DEFAULT: #F28B1A;
+    --color-primary-hover: #E07A10;
+
+    /* ── Semantic ── */
+    --color-success: #26C281;
+    --color-warning: #F4B740;
+    --color-danger: #F05454;
+    --color-info: #5B9CF6;
+
+    /* ── Typography ── */
+    --font-sans: 'IBM Plex Sans Arabic', 'Tajawal', system-ui, sans-serif;
+
+    /* ── Shadows ── */
+    --shadow-card: 0 4px 24px rgba(0, 0, 0, 0.30);
+    --shadow-card-hover: 0 12px 40px rgba(0, 0, 0, 0.50);
+    --shadow-elevated: 0 8px 32px rgba(0, 0, 0, 0.45);
+}
+
+/* ── Focus ring ── */
+*:focus-visible {
+    outline: 2px solid var(--color-accent);
+    outline-offset: 2px;
+    border-radius: 8px;
+}
+
+@layer utilities {
+    .bg-noise {
+        background-image: url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32' width='32' height='32' fill='none' stroke='rgb(255 255 255 / 0.015)'%3e%3cpath d='M0 .5H31.5V32'/%3e%3c/svg%3e");
+    }
+
+    .glass {
+        @apply bg-surface/70 backdrop-blur-xl border border-border/50;
+    }
+
+    .tabular-nums {
+        font-variant-numeric: tabular-nums;
+    }
+}
+
+/* ── Custom Scrollbar ── */
+::-webkit-scrollbar {
+    width: 10px;
+    height: 10px;
+}
+
+::-webkit-scrollbar-track {
+    background: #0B0C0E;
+}
+
+::-webkit-scrollbar-thumb {
+    background: #232A31;
+    border: 2px solid #0B0C0E;
+    /* Creates a slim look */
+    border-radius: 99px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+    background: #343E48;
+}
+
+/* Firefox Support */
+@supports (scrollbar-color: auto) {
+    * {
+        scrollbar-width: thin;
+        scrollbar-color: #232A31 #0B0C0E;
+    }
+}
+
+/* ── Global Select Styling ── */
+select {
+    appearance: none;
+    -webkit-appearance: none;
+    -moz-appearance: none;
+
+    background-color: var(--color-surfaceElevated);
+    color: var(--color-text-primary);
+    border: 1px solid var(--color-border);
+    border-radius: 12px;
+    height: 42px;
+    padding: 0 16px 0 42px;
+    /* RTL: padding-left reserves space for arrow */
+
+    font-family: var(--font-sans);
+    font-size: 13px;
+    font-weight: 500;
+    line-height: 1.5;
+
+    cursor: pointer;
+    transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.2);
+
+    /* Custom Arrow (Orange Accent #F28B1A) */
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23F28B1A' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6 9 12 15 18 9'%3E%3C/polyline%3E%3C/svg%3E");
+    background-repeat: no-repeat;
+    background-position: left 12px center;
+    background-size: 16px;
+}
+
+select:hover {
+    border-color: var(--color-text-muted);
+    background-color: color-mix(in srgb, var(--color-surfaceElevated), white 3%);
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
+}
+
+select:focus {
+    outline: none;
+    border-color: var(--color-accent);
+    box-shadow: 0 0 0 3px var(--color-accent-glow);
+}
+
+/* Options Styling (Dark Theme) */
+select option {
+    background-color: var(--color-surface);
+    color: var(--color-text-primary);
+    padding: 10px;
+}
