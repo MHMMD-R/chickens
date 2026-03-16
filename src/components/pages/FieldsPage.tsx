@@ -169,7 +169,7 @@ export function FieldsPage({ onBack }: { onBack: () => void }) {
                                         </div>
                                         <span className="text-[13px] font-semibold text-text-primary">{field.name}</span>
                                     </div>
-                                    <span className="text-[13px] text-text-primary tabular-nums self-center">{field.birds.toLocaleString('ar-SA')}</span>
+                                    <span className="text-[13px] text-text-primary tabular-nums self-center">{field.birds.toLocaleString('ar-IQ')}</span>
                                     <div className="flex items-center gap-1.5 self-center">
                                         <Calendar size={12} className="text-text-muted" />
                                         <span className="text-[13px] text-text-secondary tabular-nums">{field.avgAge} يوم</span>

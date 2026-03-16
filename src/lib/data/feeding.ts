@@ -1,24 +1,12 @@
-import {
-    collection,
-    doc,
-    addDoc,
-    updateDoc,
-    deleteDoc,
-    query,
-    orderBy,
-    onSnapshot,
-    type Unsubscribe,
-} from "firebase/firestore";
-import { db } from "../../config/firebase";
-
-// ─── Types ──────────────────────────────────────────────────────────
+import { getLocalDb } from "../localdb/db";
+import { enqueueSyncOperation, generateId } from "../sync/syncEngine";
 
 export interface FeedRecord {
     id: string;
     fieldName: string;
     todayKg: number;
     yesterdayKg: number;
-    date: string; // ISO date string YYYY-MM-DD
+    date: string; // YYYY-MM-DD
     createdAt: number;
     updatedAt: number;
 }
@@ -26,79 +14,126 @@ export interface FeedRecord {
 export type CreateFeedData = Omit<FeedRecord, "id" | "createdAt" | "updatedAt">;
 export type UpdateFeedData = Partial<CreateFeedData>;
 
-// ─── Path helpers ───────────────────────────────────────────────────
-// Path: users/{userId}/farms/{farmId}/feedRecords/{recordId}
-
-function feedCollection(userId: string, farmId: string) {
-    return collection(db, "users", userId, "farms", farmId, "feedRecords");
-}
-
-function feedDoc(userId: string, farmId: string, recordId: string) {
-    return doc(db, "users", userId, "farms", farmId, "feedRecords", recordId);
-}
-
-// ─── Real-time listener ─────────────────────────────────────────────
+type Unsubscribe = () => void;
 
 export function subscribeToFeedRecords(
-    userId: string,
+    _userId: string, // TODO: Remove in Phase 2 cleanup
     farmId: string,
     onData: (records: FeedRecord[]) => void,
     onError?: (error: Error) => void,
 ): Unsubscribe {
-    const q = query(
-        feedCollection(userId, farmId),
-        orderBy("createdAt", "desc"),
-    );
+    let isActive = true;
 
-    return onSnapshot(
-        q,
-        { includeMetadataChanges: false },
-        (snapshot) => {
-            const records: FeedRecord[] = snapshot.docs.map((d) => ({
-                id: d.id,
-                ...d.data(),
-            })) as FeedRecord[];
+    const fetchLocalData = async () => {
+        try {
+            const db = await getLocalDb();
+            const results: Array<{ data: string }> = await db.select(
+                `SELECT data FROM feed_records WHERE farm_id = $1 AND deleted = 0`,
+                [farmId],
+            );
+
+            if (!isActive) return;
+
+            const records = results
+                .map((row) => JSON.parse(row.data) as FeedRecord)
+                .sort((a, b) => {
+                    const dateDiff = new Date(b.date).getTime() - new Date(a.date).getTime();
+                    return dateDiff !== 0 ? dateDiff : b.createdAt - a.createdAt;
+                });
+
             onData(records);
-        },
-        (error) => {
-            console.error("[feed] Snapshot error:", error.message);
-            onError?.(error);
-        },
-    );
+        } catch (error: any) {
+            console.error("[feeding] Local DB error:", error?.message || error);
+            if (isActive) onError?.(error);
+        }
+    };
+
+    void fetchLocalData();
+
+    const listener = () => {
+        if (isActive) {
+            void fetchLocalData();
+        }
+    };
+    window.addEventListener("local-data-changed", listener);
+
+    return () => {
+        isActive = false;
+        window.removeEventListener("local-data-changed", listener);
+    };
 }
 
-// ─── CRUD ───────────────────────────────────────────────────────────
-
 export async function createFeedRecord(
-    userId: string,
+    _userId: string, // TODO: Remove in Phase 2 cleanup
     farmId: string,
     data: CreateFeedData,
 ): Promise<string> {
+    const db = await getLocalDb();
+    const id = generateId();
     const now = Date.now();
-    const ref = await addDoc(feedCollection(userId, farmId), {
+
+    const newRecord: FeedRecord = {
+        id,
         ...data,
         createdAt: now,
         updatedAt: now,
-    });
-    return ref.id;
+    };
+
+    await db.execute(
+        `INSERT INTO feed_records (id, farm_id, data, created_at, updated_at, deleted) VALUES (?1, ?2, ?3, ?4, ?5, 0)`,
+        [id, farmId, JSON.stringify(newRecord), now, now],
+    );
+
+    await enqueueSyncOperation(farmId, "feedRecords", "create", id, newRecord);
+    window.dispatchEvent(new CustomEvent("local-data-changed"));
+    return id;
 }
 
 export async function updateFeedRecord(
-    userId: string,
+    _userId: string, // TODO: Remove in Phase 2 cleanup
     farmId: string,
     recordId: string,
     data: UpdateFeedData,
 ): Promise<void> {
-    await updateDoc(feedDoc(userId, farmId, recordId), {
+    const db = await getLocalDb();
+    const results: Array<{ data: string }> = await db.select(
+        `SELECT data FROM feed_records WHERE id = $1 AND farm_id = $2 AND deleted = 0`,
+        [recordId, farmId],
+    );
+
+    if (results.length === 0) {
+        throw new Error("Feed record not found locally");
+    }
+
+    const existing = JSON.parse(results[0].data) as FeedRecord;
+    const updated: FeedRecord = {
+        ...existing,
         ...data,
         updatedAt: Date.now(),
-    });
+    };
+
+    await db.execute(
+        `UPDATE feed_records SET data = ?1, updated_at = ?2 WHERE id = ?3 AND farm_id = ?4`,
+        [JSON.stringify(updated), updated.updatedAt, recordId, farmId],
+    );
+
+    await enqueueSyncOperation(farmId, "feedRecords", "update", recordId, updated);
+    window.dispatchEvent(new CustomEvent("local-data-changed"));
 }
 
 export async function deleteFeedRecord(
-    userId: string,
+    _userId: string, // TODO: Remove in Phase 2 cleanup
     farmId: string,
     recordId: string,
 ): Promise<void> {
-    await deleteDoc(feedDoc(userId, farmId, recordId));
+    const db = await getLocalDb();
+    const now = Date.now();
+
+    await db.execute(
+        `UPDATE feed_records SET deleted = 1, updated_at = ?1 WHERE id = ?2 AND farm_id = ?3`,
+        [now, recordId, farmId],
+    );
+
+    await enqueueSyncOperation(farmId, "feedRecords", "delete", recordId, null);
+    window.dispatchEvent(new CustomEvent("local-data-changed"));
 }

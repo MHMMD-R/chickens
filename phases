@@ -1,0 +1,6 @@
+Architecture + schema + RBAC plan only.
+Auth + role guards + Firestore rules.
+Cloud Functions for account lifecycle.
+Admin UI for worker management.
+Monitoring KPIs + alerts.
+Audit logs + tests + deployment docs.

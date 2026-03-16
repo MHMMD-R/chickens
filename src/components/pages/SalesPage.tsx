@@ -203,8 +203,8 @@ export function SalesPage({ onBack }: { onBack: () => void }) {
                             {/* Summary Cards */}
                             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 mb-8">
                                 {[
-                                    { label: "إجمالي المبيعات", value: `${totalSalesAmount.toLocaleString('ar-SA')} ريال`, icon: TrendingUp, color: accent },
-                                    { label: "إجمالي الوزن المباع", value: `${totalWeight.toLocaleString('ar-SA')} كجم`, icon: Scale, color: "#22C55E" },
+                                    { label: "إجمالي المبيعات", value: `${totalSalesAmount.toLocaleString('ar-IQ')} دينار عراقي`, icon: TrendingUp, color: accent },
+                                    { label: "إجمالي الوزن المباع", value: `${totalWeight.toLocaleString('ar-IQ')} كجم`, icon: Scale, color: "#22C55E" },
                                     { label: "عدد العمليات", value: totalTransactions, icon: Receipt, color: "#3B82F6" },
                                 ].map((card, i) => (
                                     <div key={i} className="bg-surface border border-border/50 p-5" style={{ borderRadius: '14px', boxShadow: 'var(--shadow-card)' }}>
@@ -254,11 +254,11 @@ export function SalesPage({ onBack }: { onBack: () => void }) {
                                         </div>
 
                                         <div className="text-[13px] tabular-nums text-text-muted">
-                                            {sale.pricePerKg} ر.س/كجم
+                                            {sale.pricePerKg.toLocaleString('ar-IQ')} د.ع/كجم
                                         </div>
 
                                         <div className="text-[13px] font-bold tabular-nums text-success">
-                                            {sale.totalAmount.toLocaleString('ar-SA')} ر.س
+                                            {sale.totalAmount.toLocaleString('ar-IQ')} د.ع
                                         </div>
 
                                         <div>
@@ -356,7 +356,7 @@ export function SalesPage({ onBack }: { onBack: () => void }) {
 
                                 <div className="flex justify-between items-center pt-2 border-t border-border/20">
                                     <span className="text-[12px] font-medium text-text-muted">الإجمالي النهائي:</span>
-                                    <span className="text-[18px] font-bold text-success tabular-nums">{calculatedTotal.toLocaleString('ar-SA')} ريال</span>
+                                    <span className="text-[18px] font-bold text-success tabular-nums">{calculatedTotal.toLocaleString('ar-IQ')} دينار عراقي</span>
                                 </div>
                             </div>
 
@@ -430,13 +430,13 @@ export function SalesPage({ onBack }: { onBack: () => void }) {
                                 </div>
                                 <div className="flex justify-between text-sm">
                                     <span className="text-gray-600">السعر / كجم</span>
-                                    <span>{viewInvoice.pricePerKg} ريال</span>
+                                    <span>{viewInvoice.pricePerKg.toLocaleString('ar-IQ')} دينار عراقي</span>
                                 </div>
                             </div>
 
                             <div className="border-t border-gray-200 pt-4 mt-4 flex justify-between items-center">
                                 <span className="font-bold text-lg">الإجمالي</span>
-                                <span className="font-bold text-xl">{viewInvoice.totalAmount.toLocaleString()} ريال</span>
+                                <span className="font-bold text-xl">{viewInvoice.totalAmount.toLocaleString('ar-IQ')} دينار عراقي</span>
                             </div>
                         </div>
 

@@ -183,7 +183,7 @@ export function FeedingPage({ onBack }: { onBack: () => void }) {
                             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 mb-8">
                                 {[
                                     { label: "متوسط الاستهلاك اليومي", value: records.length > 0 ? `${avg.toFixed(0)} كجم` : "—", icon: Wheat },
-                                    { label: "إجمالي الاستهلاك اليومي", value: records.length > 0 ? `${totalToday.toLocaleString('ar-SA')} كجم` : "—", icon: TrendingUp },
+                                    { label: "إجمالي الاستهلاك اليومي", value: records.length > 0 ? `${totalToday.toLocaleString('ar-IQ')} كجم` : "—", icon: TrendingUp },
                                     { label: "عدد الحظائر", value: `${records.length}`, icon: Minus },
                                 ].map((card, i) => (
                                     <div key={i} className="bg-surface border border-border/50 p-5" style={{ borderRadius: '14px', boxShadow: 'var(--shadow-card)' }}>

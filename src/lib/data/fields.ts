@@ -1,126 +1,126 @@
-import {
-    collection,
-    doc,
-    addDoc,
-    updateDoc,
-    deleteDoc,
-    query,
-    orderBy,
-    onSnapshot,
-    type Unsubscribe,
-} from "firebase/firestore";
-import { db } from "../../config/firebase";
+import { getLocalDb } from "../localdb/db";
+import { enqueueSyncOperation, generateId } from "../sync/syncEngine";
 import type { Field, CreateFieldData, UpdateFieldData } from "./types";
-export type { Field };
 
-// ─── Path helpers ───────────────────────────────────────────────────
-// Path: users/{userId}/farms/{farmId}/fields/{fieldId}
+export type { Field, CreateFieldData, UpdateFieldData };
 
-function fieldsCollection(userId: string, farmId: string) {
-    return collection(db, "users", userId, "farms", farmId, "fields");
-}
+type Unsubscribe = () => void;
 
-function fieldDoc(userId: string, farmId: string, fieldId: string) {
-    return doc(db, "users", userId, "farms", farmId, "fields", fieldId);
-}
-
-// ─── Real-time listener ─────────────────────────────────────────────
-
-/**
- * Subscribe to all fields for a user/farm.
- * Returns an unsubscribe function.
- *
- * Firestore serves cached data when offline and syncs
- * automatically when the connection resumes.
- */
 export function subscribeToFields(
-    userId: string,
+    _userId: string, // TODO: Remove in Phase 2 cleanup
     farmId: string,
     onData: (fields: Field[]) => void,
     onError?: (error: Error) => void,
 ): Unsubscribe {
-    const q = query(
-        fieldsCollection(userId, farmId),
-        orderBy("createdAt", "desc"),
-    );
+    let isActive = true;
 
-    return onSnapshot(
-        q,
-        { includeMetadataChanges: false },
-        (snapshot) => {
-            const fields: Field[] = snapshot.docs.map((doc) => ({
-                id: doc.id,
-                ...doc.data(),
-            })) as Field[];
+    const fetchLocalData = async () => {
+        try {
+            const db = await getLocalDb();
+            const results: Array<{ data: string }> = await db.select(
+                `SELECT data FROM fields WHERE farm_id = $1 AND deleted = 0`,
+                [farmId],
+            );
+
+            if (!isActive) return;
+
+            const fields = results
+                .map((row) => JSON.parse(row.data) as Field)
+                .sort((a, b) => b.createdAt - a.createdAt);
+
             onData(fields);
-        },
-        (error) => {
-            console.error("[fields] Snapshot error:", error.message);
-            onError?.(error);
-        },
-    );
+        } catch (error: any) {
+            console.error("[fields] Local DB error:", error?.message || error);
+            if (isActive) onError?.(error);
+        }
+    };
+
+    void fetchLocalData();
+
+    const listener = () => {
+        if (isActive) {
+            void fetchLocalData();
+        }
+    };
+    window.addEventListener("local-data-changed", listener);
+
+    return () => {
+        isActive = false;
+        window.removeEventListener("local-data-changed", listener);
+    };
 }
 
-// ─── CRUD ───────────────────────────────────────────────────────────
-
-/**
- * Create a new field document.
- * Works offline — writes are queued in IndexedDB and synced later.
- */
 export async function createField(
-    userId: string,
+    _userId: string, // TODO: Remove in Phase 2 cleanup
     farmId: string,
     data: CreateFieldData,
 ): Promise<string> {
-    try {
-        const now = Date.now();
-        const ref = await addDoc(fieldsCollection(userId, farmId), {
-            ...data,
-            createdAt: now,
-            updatedAt: now,
-        });
-        console.log("[fields] Created:", ref.id);
-        return ref.id;
-    } catch (error: any) {
-        console.error("[fields] Create failed:", error.message);
-        throw error;
-    }
+    const db = await getLocalDb();
+    const id = generateId();
+    const now = Date.now();
+
+    const newField: Field = {
+        id,
+        ...data,
+        createdAt: now,
+        updatedAt: now,
+    };
+
+    await db.execute(
+        `INSERT INTO fields (id, farm_id, data, created_at, updated_at, deleted) VALUES (?1, ?2, ?3, ?4, ?5, 0)`,
+        [id, farmId, JSON.stringify(newField), now, now],
+    );
+
+    await enqueueSyncOperation(farmId, "fields", "create", id, newField);
+    window.dispatchEvent(new CustomEvent("local-data-changed"));
+    return id;
 }
 
-/**
- * Update an existing field document (partial merge).
- */
 export async function updateField(
-    userId: string,
+    _userId: string, // TODO: Remove in Phase 2 cleanup
     farmId: string,
     fieldId: string,
     data: UpdateFieldData,
 ): Promise<void> {
-    try {
-        await updateDoc(fieldDoc(userId, farmId, fieldId), {
-            ...data,
-            updatedAt: Date.now(),
-        });
-        console.log("[fields] Updated:", fieldId);
-    } catch (error: any) {
-        console.error("[fields] Update failed:", error.message);
-        throw error;
+    const db = await getLocalDb();
+    const results: Array<{ data: string }> = await db.select(
+        `SELECT data FROM fields WHERE id = $1 AND farm_id = $2 AND deleted = 0`,
+        [fieldId, farmId],
+    );
+
+    if (results.length === 0) {
+        throw new Error("Field not found locally");
     }
+
+    const existing = JSON.parse(results[0].data) as Field;
+    const updated: Field = {
+        ...existing,
+        ...data,
+        updatedAt: Date.now(),
+    };
+
+    await db.execute(
+        `UPDATE fields SET data = ?1, updated_at = ?2 WHERE id = ?3 AND farm_id = ?4`,
+        [JSON.stringify(updated), updated.updatedAt, fieldId, farmId],
+    );
+
+    await enqueueSyncOperation(farmId, "fields", "update", fieldId, updated);
+    window.dispatchEvent(new CustomEvent("local-data-changed"));
 }
 
-/**
- * Delete a field document.
- */
 export async function deleteField(
-    userId: string,
+    _userId: string, // TODO: Remove in Phase 2 cleanup
     farmId: string,
     fieldId: string,
 ): Promise<void> {
-    try {
-        await deleteDoc(fieldDoc(userId, farmId, fieldId));
-        console.log("[fields] Deleted:", fieldId);
-    } catch (error: any) {
-        console.error("[fields] Delete failed:", error.message);
-        throw error;
-    }
+    const db = await getLocalDb();
+    const now = Date.now();
+
+    await db.execute(
+        `UPDATE fields SET deleted = 1, updated_at = ?1 WHERE id = ?2 AND farm_id = ?3`,
+        [now, fieldId, farmId],
+    );
+
+    await enqueueSyncOperation(farmId, "fields", "delete", fieldId, null);
+    window.dispatchEvent(new CustomEvent("local-data-changed"));
 }

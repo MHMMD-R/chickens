@@ -1,0 +1,45 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+    :root {
+        /* Fallback variables if needed */
+        --color-background: #0b0c0e;
+        --color-surface: #14181d;
+    }
+
+    body {
+        @apply bg-background text-text-primary antialiased;
+        font-family: "IBM Plex Sans Arabic", "Tajawal", system-ui, sans-serif;
+    }
+}
+
+/* Scrollbar styling */
+::-webkit-scrollbar {
+    width: 8px;
+    height: 8px;
+}
+
+::-webkit-scrollbar-track {
+    @apply bg-background;
+}
+
+::-webkit-scrollbar-thumb {
+    @apply bg-border rounded-md;
+}
+
+::-webkit-scrollbar-thumb:hover {
+    @apply bg-border-hover;
+}
+
+/* Firefox scrollbar */
+* {
+    scrollbar-width: thin;
+    scrollbar-color: #232A31 #0B0C0E;
+}
+
+/* Focus styles */
+*:focus-visible {
+    @apply outline-2 outline-primary outline-offset-2;
+}

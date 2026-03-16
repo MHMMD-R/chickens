@@ -1,4 +1,4 @@
-import { Home, Warehouse, Wheat, Stethoscope, Fan, Package, FileText, Settings } from 'lucide-react';
+import { Home, Warehouse, Wheat, Stethoscope, Fan, FileText, Settings, Skull, Wallet, BarChart3, Boxes } from 'lucide-react';
 
 interface NavGridProps {
     onNavigate?: (page: string) => void;
@@ -11,11 +11,13 @@ export function NavGrid({ onNavigate }: NavGridProps) {
         { title: "إدارة الحظائر", desc: "إدارة الحظائر والقطعان والطيور", icon: Warehouse, primary: true, page: "fields" },
         { title: "إدارة المزارع", desc: "نظرة شاملة على المواقع والعنابر", icon: Home, primary: true },
         { title: "إدارة المبيعات", desc: "الفواتير، العملاء، التقارير المالية", icon: FileText, page: "sales" },
+        { title: "الإدارة المالية", desc: "المصروفات، الإيرادات، الديون، والتقارير", icon: Wallet, page: "finance" },
         { title: "العلف والتغذية", desc: "مراقبة الاستهلاك والمخزون اليومي", icon: Wheat, page: "feeding" },
         { title: "الصحة والتحصين", desc: "جداول التحصين وسجلات العلاج", icon: Stethoscope, page: "vaccines" },
+        { title: "إدارة النفوق", desc: "تسجيل وتحليل حالات النافق والوفيات", icon: Skull, page: "losses" },
+        { title: "التقارير والتحليلات", desc: "تحليل الأداء ومقارنة الدورات", icon: BarChart3, page: "reports" },
+        { title: "إدارة المخزون", desc: "متابعة المخزون والتحركات والتنبيهات", icon: Boxes, page: "warehouse" },
         { title: "البيئة والمرافق", desc: "الحرارة، الرطوبة، التهوية، والإنارة", icon: Fan },
-        { title: "المخزون", desc: "إدارة المستودعات والأدوية والمعدات", icon: Package },
-        { title: "التقارير", desc: "تقارير الأداء والتحليلات الشهرية", icon: FileText },
         { title: "الإعدادات", desc: "إعدادات النظام والمستخدمين والصلاحيات", icon: Settings },
     ];
 

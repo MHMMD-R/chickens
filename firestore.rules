@@ -1,0 +1,133 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Default deny
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Helper functions
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    function hasRole(farmId, roles) {
+      return isAuthenticated() && 
+             request.auth.token.farms[farmId] != null &&
+             request.auth.token.farms[farmId].role in roles;
+    }
+
+    function isOwner(farmId) {
+      return hasRole(farmId, ["owner"]);
+    }
+
+    function isAdminOrHigher(farmId) {
+      return hasRole(farmId, ["owner", "admin"]);
+    }
+
+    function isSupervisorOrHigher(farmId) {
+      return hasRole(farmId, ["owner", "admin", "supervisor"]);
+    }
+
+    function isMember(farmId) {
+      return isAuthenticated() && request.auth.token.farms[farmId] != null;
+    }
+
+    // Farm metadata - read by members, write by admin+
+    match /farms/{farmId} {
+      allow read: if isMember(farmId);
+      allow create: if false; // Function-mediated only
+      allow update: if isAdminOrHigher(farmId);
+      allow delete: if isOwner(farmId);
+    }
+
+    // Fields - read by all members, write by worker+
+    match /farms/{farmId}/fields/{fieldId} {
+      allow read: if isMember(farmId);
+      allow create, update, delete: if hasRole(farmId, ["owner", "admin", "worker"]);
+    }
+
+    // Feed records - read by all members, write by worker+
+    match /farms/{farmId}/feedRecords/{recordId} {
+      allow read: if isMember(farmId);
+      allow create, update, delete: if hasRole(farmId, ["owner", "admin", "worker"]);
+    }
+
+    // Loss records - read by supervisor+, write by worker+
+    match /farms/{farmId}/lossRecords/{recordId} {
+      allow read: if isSupervisorOrHigher(farmId);
+      allow create, update: if hasRole(farmId, ["owner", "admin", "worker"]);
+      allow delete: if isAdminOrHigher(farmId);
+    }
+
+    // Vaccination schedules - read by all members, write by worker+
+    match /farms/{farmId}/vaccinationSchedules/{scheduleId} {
+      allow read: if isMember(farmId);
+      allow create, update, delete: if hasRole(farmId, ["owner", "admin", "worker"]);
+    }
+
+    // Medical records - read by supervisor+, write by worker+
+    match /farms/{farmId}/medicalRecords/{recordId} {
+      allow read: if isSupervisorOrHigher(farmId);
+      allow create, update: if hasRole(farmId, ["owner", "admin", "worker"]);
+      allow delete: if isAdminOrHigher(farmId);
+    }
+
+    // Sales - read by supervisor+, write by admin+
+    match /farms/{farmId}/sales/{saleId} {
+      allow read: if isSupervisorOrHigher(farmId);
+      allow create, update, delete: if isAdminOrHigher(farmId);
+    }
+
+    // Finance transactions - read by supervisor+, write by admin+
+    match /farms/{farmId}/financeTransactions/{transactionId} {
+      allow read: if isSupervisorOrHigher(farmId);
+      allow create, update, delete: if isAdminOrHigher(farmId);
+    }
+
+    // Inventory items - read by all members, write by worker+
+    match /farms/{farmId}/inventoryItems/{itemId} {
+      allow read: if isMember(farmId);
+      allow create, update, delete: if hasRole(farmId, ["owner", "admin", "worker"]);
+    }
+
+    // Stock movements - read by all members, write by worker+
+    match /farms/{farmId}/stockMovements/{movementId} {
+      allow read: if isMember(farmId);
+      allow create: if hasRole(farmId, ["owner", "admin", "worker"]);
+      allow update, delete: if isAdminOrHigher(farmId);
+    }
+
+    // Memberships - system managed only
+    match /farmMemberships/{membershipId} {
+      allow read: if isAuthenticated() && 
+        (resource.data.userId == request.auth.uid || 
+         isAdminOrHigher(resource.data.farmId));
+      allow create, update, delete: if false; // Cloud Functions only
+    }
+
+    // User profiles - own only
+    match /userProfiles/{userId} {
+      allow read, write: if isAuthenticated() && request.auth.uid == userId;
+    }
+
+    // Audit logs - read-only for admin+, system writes only
+    match /auditLogs/{logId} {
+      allow read: if isAuthenticated() && 
+        isAdminOrHigher(resource.data.farmId);
+      allow create, update, delete: if false; // Cloud Functions / Admin SDK only
+    }
+
+    // System Alerts - read by members, write by system
+    match /systemAlerts/{alertId} {
+      allow read: if isAuthenticated() && isMember(resource.data.farmId);
+      allow write: if false;
+    }
+
+    // Users public profile - read by auth users
+    match /users/{userId} {
+      allow read: if isAuthenticated();
+      allow write: if false; // Managed by functions/auth triggers
+    }
+  }
+}
